@@ -187,7 +187,19 @@ async function initRadarV2(){
  setTimeout(()=>V2.map&&V2.map.invalidateSize(),300);
 }
 $("radarRefresh").addEventListener("click",initRadarV2);
-function sendWeatherAlert(key,title,body){if(V2.notified.has(key))return;V2.notified.add(key);if(Notification.permission==="granted")new Notification(title,{body,tag:key,icon:"./icons/icon.svg"})}
+async function sendWeatherAlert(key,title,body){
+ if(V2.notified.has(key)||!("Notification"in window)||Notification.permission!=="granted")return;
+ try{
+  if(!("serviceWorker"in navigator))throw new Error("Service Worker no disponible");
+  const registration=await navigator.serviceWorker.ready;
+  await registration.showNotification(title,{body,tag:key,icon:"./icons/icon.svg"});
+  V2.notified.add(key);
+ }catch(error){
+  console.warn("No se pudo mostrar la notificación:",error);
+  const status=$("alertStatus");
+  if(status)status.textContent="No se pudo mostrar la notificación en este dispositivo.";
+ }
+}
 function checkAlertsV2(){
  if(!state.weather||!("Notification"in window)||Notification.permission!=="granted")return;
  const p=JSON.parse(localStorage.getItem("atm_alerts")||'{"rain":true,"storm":true,"temp":true}'),c=state.weather.current,h=state.weather.hourly,i=Math.max(0,h.time.findIndex(x=>x>=c.time.slice(0,13))),rain=h.precipitation_probability[i]||0;
